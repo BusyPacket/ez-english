@@ -3,6 +3,7 @@ import { z } from 'zod'
 /** 参考例题：兼容阅读题（含 context）与独立选择题（无 context） */
 export const exampleQuestionSchema = z.object({
   stem: z.string(),
+  // 入参允许 choices: []（无选项题型），刻意不做 min(1) 限制
   choices: z.array(z.string()).optional(),
   answer: z.string(),
   point: z.string().optional(),
@@ -48,7 +49,8 @@ export type GenerateFollowUpDto = z.infer<typeof generateFollowUpSchema>
 /** 校验 AI 返回的题目（服务端兜底，防止模型自由发挥字段名） */
 export const generatedQuestionSchema = z.object({
   stem: z.string(),
-  choices: z.array(z.string()).optional(),
+  // min(1)：空数组不算「有选项」，避免判断题/填空题被前端当成选择题渲染（sanitize 已剔除，这里兜底）
+  choices: z.array(z.string()).min(1).optional(),
   answer: z.string(),
   point: z.string().optional(),
   analysis: z.string().optional(),

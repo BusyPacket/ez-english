@@ -31,27 +31,35 @@ function stripChoicePrefix(text: string): string {
     .trim()
 }
 
+/** 练习题型（复用请求 DTO 的枚举，避免重复定义） */
+type PracticeQuestionType = GeneratePracticeDto['type']
+
 /**
  * 清洗 AI 生成的题目：
  * - 去掉每个选项开头的 "A." "B." 等序号，避免前端再次加序号后出现 "A A. Each" 这类重复；
+ * - choices 只在「确实有选项」时保留：空数组、全空白选项一律剔除，并按题型过滤
+ *   （只有单选题才可能有选项），否则判断题/填空题会被当成选择题渲染，导致永远无法作答；
  * - 选择题答案若被填成 "A. Each"/"（A）Each" 之类，只保留字母，保证判分可比较。
+ * @param type 已知题型时传入；仿写例题（题型随例题）可不传
  */
-function sanitizeGeneratedQuestion(raw: unknown): unknown {
+function sanitizeGeneratedQuestion(raw: unknown, type?: PracticeQuestionType): unknown {
   if (typeof raw !== 'object' || raw === null) return raw
   const q = raw as Record<string, unknown>
-  const hasChoices = Array.isArray(q.choices)
+  const choices = Array.isArray(q.choices)
+    ? (q.choices as unknown[]).map((c) => stripChoicePrefix(String(c))).filter((c) => c !== '')
+    : []
+  const hasChoices = choices.length > 0 && (type === undefined || type === 'single')
+
   let answer = typeof q.answer === 'string' ? q.answer : ''
   if (hasChoices) {
     const m = answer.match(/^\s*(?:（|\(|)?([A-Da-d])\s*[.．、)）:：]\s*/)
     if (m) answer = m[1].toUpperCase()
   }
-  return {
-    ...q,
-    choices: hasChoices
-      ? (q.choices as unknown[]).map((c) => stripChoicePrefix(String(c)))
-      : q.choices,
-    answer,
-  }
+
+  const result: Record<string, unknown> = { ...q, answer }
+  if (hasChoices) result.choices = choices
+  else delete result.choices
+  return result
 }
 
 @Injectable()
@@ -77,7 +85,13 @@ export class AiService {
     const { apiKey, model } = await this.profileService.getChatConfig(userId)
     // 生成前检查余额，低于阈值（0.5 元）时阻止生成并提示
     await this.profileService.assertSufficientBalance(userId, MIN_BALANCE)
-    const userContent = `参考例题：\n${JSON.stringify(dto.example, null, 2)}`
+    // 例题里若带空洞的 choices（空数组或全空白），先从提示词中剔除，
+    // 否则模型会照抄例题骨架，给无选项题型也输出 choices 数组
+    const example = { ...dto.example }
+    if (example.choices && example.choices.every((c) => !c?.trim())) {
+      delete example.choices
+    }
+    const userContent = `参考例题：\n${JSON.stringify(example, null, 2)}`
 
     const raw = await this.deepseek.chat(apiKey, model, [
       { role: 'system', content: GENERATE_QUESTION_SYSTEM_PROMPT },
@@ -136,7 +150,7 @@ export class AiService {
           content: generatePracticeSystemPrompt(dto.point, typeLabel, existing),
         },
       ])
-      const question = sanitizeGeneratedQuestion(this.parseJson(raw))
+      const question = sanitizeGeneratedQuestion(this.parseJson(raw), dto.type)
       const result = generatedQuestionSchema.safeParse(question)
       if (!result.success) {
         if (attempt < MAX_RETRY) continue

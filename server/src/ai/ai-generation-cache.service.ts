@@ -5,7 +5,8 @@ import { db, schema } from '../database/database'
 import { SettingsService } from '../settings/settings.service'
 import type { GeneratedQuestion } from './ai.schema'
 
-export const PRACTICE_CACHE_VERSION = 'practice-v1'
+/** 练习生题缓存版本：提示词或 JSON 骨架调整后必须提升，旧缓存不再命中 */
+export const PRACTICE_CACHE_VERSION = 'practice-v2'
 @Injectable()
 export class AiGenerationCacheService {
   constructor(private readonly settingsService: SettingsService) {}

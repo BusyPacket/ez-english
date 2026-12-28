@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import {
   allPointIds,
   displayName,
@@ -70,6 +70,60 @@ export class ProgressService {
     )
 
     return { total: totalPointCount, counts, learnedPercent }
+  }
+
+  /**
+   * 当前用户各考点的刷题进度：已作答的不重复题库题目数 / 该考点题库题目总数。
+   * 只统计 questions 表中的例题（AI 生成题不入题库）；提交过答案即算已作答，无论对错。
+   * 按 questions 当前所在考点聚合，已删除的题目不计入分子或分母。
+   */
+  async getQuestionProgress(userId: string) {
+    const questionTotals = await db
+      .select({
+        pointId: schema.questions.pointId,
+        total: sql<number>`count(*)`,
+      })
+      .from(schema.questions)
+      .where(inArray(schema.questions.pointId, allPointIds))
+      .groupBy(schema.questions.pointId)
+      .all()
+
+    const answeredTotals = await db
+      .select({
+        pointId: schema.questions.pointId,
+        answered: sql<number>`count(distinct ${schema.questionAnswers.questionId})`,
+      })
+      .from(schema.questionAnswers)
+      .innerJoin(schema.questions, eq(schema.questionAnswers.questionId, schema.questions.id))
+      .where(
+        and(
+          eq(schema.questionAnswers.userId, userId),
+          inArray(schema.questions.pointId, allPointIds),
+        ),
+      )
+      .groupBy(schema.questions.pointId)
+      .all()
+
+    const byPoint: Record<string, { answered: number; total: number }> = Object.fromEntries(
+      allPointIds.map((pointId) => [pointId, { answered: 0, total: 0 }]),
+    )
+    for (const row of questionTotals) {
+      const progress = byPoint[row.pointId]
+      if (progress) progress.total = Number(row.total) || 0
+    }
+    for (const row of answeredTotals) {
+      const progress = byPoint[row.pointId]
+      if (progress) progress.answered = Number(row.answered) || 0
+    }
+
+    let total = 0
+    let answered = 0
+    for (const progress of Object.values(byPoint)) {
+      total += progress.total
+      answered += progress.answered
+    }
+
+    return { total, answered, byPoint }
   }
 
   /** 排行榜：today 按今日（北京时间）答题数；answer 按累计答题数；progress 按已学习考点数；均降序、邮箱脱敏 */

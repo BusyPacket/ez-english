@@ -11,6 +11,7 @@ const progressStore = useProgressStore()
 onMounted(() => {
   progressStore.syncFromServer()
   progressStore.fetchSummary()
+  progressStore.fetchQuestionProgress()
 })
 
 const totalPointCount = computed(() => progressStore.summary?.total ?? 0)
@@ -30,6 +31,37 @@ function onStatusChange(pointId: string, value: string | number | null) {
   if (typeof value === 'string') {
     progressStore.setStatus(pointId, value as KnowledgeStatus)
   }
+}
+
+type QuestionTagType = 'default' | 'success' | 'warning' | 'info'
+
+/** 考点刷题进度标签：已作答题目数 / 该考点题库总数 */
+function questionProgressText(id: string): string {
+  const progress = progressStore.getQuestionProgress(id)
+  if (!progress) return '题目加载中…'
+  if (progress.total === 0) return '暂无题目'
+  if (progress.answered >= progress.total) {
+    return `题目 ${progress.answered}/${progress.total} · 已完成`
+  }
+  if (progress.answered === 0) return `题目 0/${progress.total} · 未开始`
+  return `题目 ${progress.answered}/${progress.total} · 剩 ${progress.total - progress.answered} 题`
+}
+
+function questionProgressTagType(id: string): QuestionTagType {
+  const progress = progressStore.getQuestionProgress(id)
+  if (!progress || progress.total === 0) return 'default'
+  if (progress.answered >= progress.total) return 'success'
+  if (progress.answered > 0) return 'warning'
+  return 'info'
+}
+
+function questionProgressTooltip(id: string): string {
+  const progress = progressStore.getQuestionProgress(id)
+  if (!progress) return '正在加载该考点的题目进度'
+  if (progress.total === 0) return '该考点暂无题库题目'
+  const remaining = Math.max(0, progress.total - progress.answered)
+  if (remaining === 0) return `该考点题库 ${progress.total} 题已全部作答`
+  return `已作答 ${progress.answered} 题，还有 ${remaining} 题未作答`
 }
 
 /** 跳转到练习页/写作页，带入考点 id 与标题（写作考点走写作练习页） */
@@ -58,6 +90,16 @@ function openPractice(id: string, title: string) {
         :color="progressColor"
         indicator-placement="outside"
       />
+      <div class="question-progress-hint">
+        <span
+          >题目进度＝已作答的不重复题目数 / 该考点题库总题数，答过即计入（AI 生成题不计入）。</span
+        >
+        <span v-if="progressStore.questionProgress">
+          全部题库已答 {{ progressStore.questionProgress.answered }}/{{
+            progressStore.questionProgress.total
+          }}
+        </span>
+      </div>
     </n-card>
 
     <n-collapse :default-expanded-names="knowledgeSections.map((s) => s.id)">
@@ -83,6 +125,15 @@ function openPractice(id: string, title: string) {
                 >
                   练习
                 </n-button>
+                <n-tag
+                  class="question-progress"
+                  size="small"
+                  :type="questionProgressTagType(child.id)"
+                  :bordered="false"
+                  :title="questionProgressTooltip(child.id)"
+                >
+                  {{ questionProgressText(child.id) }}
+                </n-tag>
                 <n-select
                   class="point-select"
                   size="small"
@@ -105,6 +156,15 @@ function openPractice(id: string, title: string) {
               >
                 练习
               </n-button>
+              <n-tag
+                class="question-progress"
+                size="small"
+                :type="questionProgressTagType(point.id)"
+                :bordered="false"
+                :title="questionProgressTooltip(point.id)"
+              >
+                {{ questionProgressText(point.id) }}
+              </n-tag>
               <n-select
                 class="point-select"
                 size="small"
@@ -160,9 +220,24 @@ function openPractice(id: string, title: string) {
   flex-shrink: 0;
 }
 
-/* 状态选择器靠右，练习按钮贴近标题 */
-.point-select {
+/* 刷题进度与状态选择器靠右，练习按钮贴近标题 */
+.question-progress {
   margin-left: auto;
+  flex-shrink: 0;
+}
+
+.point-select {
+  flex-shrink: 0;
+}
+
+.question-progress-hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 10px;
+  color: var(--n-text-color-3);
+  font-size: 0.875rem;
 }
 
 /* 词类分组标题：相对「词汇」缩进 */

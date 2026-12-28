@@ -79,6 +79,7 @@ pnpm check:quick    # 跳过依赖校验，快速检查
 | GET    | `/api/questions/wrong`             | 我的错题列表（仅本人）                                        |
 | DELETE | `/api/questions/wrong/:questionId` | 移出错题本（仅本人）                                          |
 | GET    | `/api/progress`                    | 获取全部学习进度                                              |
+| GET    | `/api/progress/questions`          | 各考点刷题进度：已作答的不重复题库题目数 / 题库题目总数       |
 | GET    | `/api/progress/:id`                | 获取单个考点进度                                              |
 | PUT    | `/api/progress/:id`                | 更新/创建进度（body: `{ "status": "learned" }`，Zod 校验）    |
 | DELETE | `/api/progress/:id`                | 删除进度                                                      |

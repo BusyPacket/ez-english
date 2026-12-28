@@ -23,6 +23,12 @@ export class ProgressController {
     return this.progressService.getSummary(request.user.sub)
   }
 
+  /** 当前用户各考点的刷题进度（已作答题目数 / 题库题目总数） */
+  @Get('questions')
+  getQuestionProgress(@Req() request: AuthedRequest) {
+    return this.progressService.getQuestionProgress(request.user.sub)
+  }
+
   @Get('leaderboard')
   getLeaderboard(@Query('type') type?: string) {
     const t = type === 'today' ? 'today' : type === 'answer' ? 'answer' : 'progress'

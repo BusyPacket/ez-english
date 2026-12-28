@@ -21,6 +21,17 @@ export interface ProgressSummary {
   learnedPercent: number
 }
 
+export interface PointQuestionProgress {
+  answered: number
+  total: number
+}
+
+export interface QuestionProgress {
+  total: number
+  answered: number
+  byPoint: Record<string, PointQuestionProgress>
+}
+
 function loadLocal(): Record<string, KnowledgeStatus> {
   try {
     const raw = localStorage.getItem(KEY)
@@ -36,6 +47,7 @@ function loadLocal(): Record<string, KnowledgeStatus> {
 export const useProgressStore = defineStore('progress', () => {
   const statuses = ref<Record<string, KnowledgeStatus>>(loadLocal())
   const summary = ref<ProgressSummary | null>(null)
+  const questionProgress = ref<QuestionProgress | null>(null)
 
   function getStatus(id: string): KnowledgeStatus {
     return statuses.value[id] ?? KnowledgeStatus.Todo
@@ -69,6 +81,20 @@ export const useProgressStore = defineStore('progress', () => {
     }
   }
 
+  /** 拉取各考点的刷题进度（已作答题目数 / 题库题目总数） */
+  async function fetchQuestionProgress() {
+    try {
+      questionProgress.value = await api<QuestionProgress>('/progress/questions')
+    } catch {
+      // 忽略：未登录或网络异常时保持空
+    }
+  }
+
+  /** 取某个考点的刷题进度；尚未加载完成时返回 null */
+  function getQuestionProgress(id: string): PointQuestionProgress | null {
+    return questionProgress.value?.byPoint[id] ?? null
+  }
+
   /** 更新某个考点状态：先写本地，再同步后端，最后刷新汇总（进度条实时更新） */
   async function setStatus(id: string, status: KnowledgeStatus) {
     statuses.value[id] = status
@@ -84,5 +110,15 @@ export const useProgressStore = defineStore('progress', () => {
     }
   }
 
-  return { statuses, summary, getStatus, setStatus, syncFromServer, fetchSummary }
+  return {
+    statuses,
+    summary,
+    questionProgress,
+    getStatus,
+    getQuestionProgress,
+    setStatus,
+    syncFromServer,
+    fetchSummary,
+    fetchQuestionProgress,
+  }
 })

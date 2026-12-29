@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useMessage } from 'naive-ui'
 import dayjs from 'dayjs'
 import { api } from '@/api/http'
+import PointCategorySidebar from '@/components/PointCategorySidebar.vue'
 
 interface Favorite {
   id: string
@@ -99,27 +100,13 @@ onMounted(fetchList)
     </n-card>
 
     <div class="fav-layout">
-      <aside class="fav-sidebar">
-        <div class="fav-sidebar-title">📚 按考点</div>
-        <div class="fav-sidebar-btns">
-          <button
-            class="fav-filter-btn"
-            :class="{ active: activePoint === '' }"
-            @click="onPointSelect('')"
-          >
-            全部（{{ list.length }}）
-          </button>
-          <button
-            v-for="g in pointGroups"
-            :key="g.title"
-            class="fav-filter-btn"
-            :class="{ active: activePoint === g.title }"
-            @click="onPointSelect(g.title)"
-          >
-            {{ g.title }}（{{ g.count }}）
-          </button>
-        </div>
-      </aside>
+      <PointCategorySidebar
+        class="fav-sidebar"
+        :groups="pointGroups"
+        :total="list.length"
+        :active="activePoint"
+        @select="onPointSelect"
+      />
       <div class="fav-main">
         <n-spin :show="loading">
           <n-empty
@@ -210,54 +197,12 @@ onMounted(fetchList)
   background: var(--n-card-color);
 }
 
-.fav-sidebar-title {
-  font-weight: 600;
-  margin-bottom: 10px;
-  font-size: 0.875rem;
-}
-
 .fav-main {
   flex: 1;
   min-width: 0;
 }
 
-/* 分类按钮组：宽屏纵向 */
-.fav-sidebar-btns {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* 分类按钮：绿色背景方框，选中实色绿底白字 */
-.fav-filter-btn {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 6px 10px;
-  border: 1px solid #18a058;
-  border-radius: 6px;
-  background: color-mix(in srgb, #18a058 10%, transparent);
-  color: #18a058;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    color 0.2s,
-    border-color 0.2s;
-}
-
-.fav-filter-btn:hover {
-  background: color-mix(in srgb, #18a058 18%, transparent);
-}
-
-.fav-filter-btn.active {
-  background: #18a058;
-  border-color: #18a058;
-  color: #fff;
-}
-
-/* 移动端：侧边栏改为顶部横排分类按钮 */
+/* 移动端：侧栏改为顶部横排 */
 @media (max-width: 768px) {
   .fav-layout {
     flex-direction: column;
@@ -269,16 +214,6 @@ onMounted(fetchList)
     position: static;
     max-height: none;
     padding: 10px 12px;
-  }
-
-  .fav-sidebar-btns {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .fav-filter-btn {
-    width: auto;
-    flex-shrink: 0;
   }
 }
 

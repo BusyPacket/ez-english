@@ -244,6 +244,14 @@ export const knowledgeSections: KnowledgeSection[] = [
     ],
   },
   {
+    id: 'translation',
+    title: '翻译',
+    points: [
+      { id: 'translation-en2cn', title: '英译汉' },
+      { id: 'translation-cn2en', title: '汉译英' },
+    ],
+  },
+  {
     id: 'writing',
     title: '写作',
     points: [

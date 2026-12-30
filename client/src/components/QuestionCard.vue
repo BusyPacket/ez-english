@@ -50,12 +50,23 @@ function resetAnswer() {
   isCorrect.value = false
 }
 
-/** 归一化：去空白、句点、转小写，用于答案比较 */
+/** 归一化：去空白与中英文标点、转小写，用于答案比较（忽略大小写、空格、标点差异） */
 function normalize(s?: string): string {
   return (s ?? '')
     .trim()
     .toLowerCase()
-    .replace(/[。．.\s]/g, '')
+    .replace(/[\s\p{P}]/gu, '')
+}
+
+/**
+ * 填空题参考答案可能给出多个可接受答案（用「/」分隔，如 "had left / left"）。
+ * 拆分后逐个归一化，用户输入命中任意一个即判对。
+ */
+function fillAcceptedAnswers(answer?: string): string[] {
+  return (answer ?? '')
+    .split('/')
+    .map((part) => normalize(part))
+    .filter(Boolean)
 }
 
 /** 判断题答案归一化：正确/T/True/对 → right；错误/F/False/错 → wrong */
@@ -103,7 +114,7 @@ function submitAnswer() {
       return
     }
     userAnswer = fillInput.value.trim()
-    correct = normalize(userAnswer) === normalize(q.answer)
+    correct = fillAcceptedAnswers(q.answer).includes(normalize(userAnswer))
   }
   isCorrect.value = correct
   submitted.value = true

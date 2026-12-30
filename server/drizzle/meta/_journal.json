@@ -120,6 +120,13 @@
       "when": 1789200000000,
       "tag": "0016_public_ai_question_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798633294002,
+      "tag": "0017_translation_questions",
+      "breakpoints": true
     }
   ]
 }
